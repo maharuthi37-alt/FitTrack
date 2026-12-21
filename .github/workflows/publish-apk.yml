@@ -1,0 +1,35 @@
+name: Publish FitTrack APK only
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - .github/workflows/publish-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the built APK package
+        env:
+          SOURCE_ARCHIVE_URL: "https://sdmntprindiasocentral.oaiusercontent.com/files/00000000-fb08-8211-9673-b4931d0d2f78/raw?se=2026-12-21T10%3A29%3A46Z&sp=r&sv=2026-06-06&sr=b&scid=e5b1ea3a-3829-5167-9b57-d9f581675827&skoid=37f774a3-b6f2-4e56-9fdd-339e5d6e97f8&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-21T02%3A49%3A24Z&ske=2026-12-22T02%3A49%3A24Z&sks=b&skv=2026-06-06&sig=/Ii7jEiRL1ccbJD4ij7uKHVr6S4mhbvBkAcm64p856Y%3D"
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl --fail --location --retry 2 --retry-delay 2 "$SOURCE_ARCHIVE_URL" --output /tmp/fittrack-apk.zip
+          unzip -oq /tmp/fittrack-apk.zip -d dist
+          cd dist
+          test -s FitTrack.apk
+          sha256sum --check SHA256SUMS.txt
+          test "$(stat -c %s FitTrack.apk)" -gt 1000000
+
+      - name: Publish public APK release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.0.0 dist/FitTrack.apk dist/SHA256SUMS.txt dist/BUILD-INFO.txt             --repo "$GITHUB_REPOSITORY"             --title "FitTrack Android v1.0.0 — First Test Build"             --notes "Initial installable Android test build of FitTrack. The APK is debug-signed. Download FitTrack.apk and install it on Android. Android may ask you to allow installs from your browser. This is an early test release: some nutrition records and online search functions are still sample/prototype features. Back up your data before replacing or uninstalling the app."
